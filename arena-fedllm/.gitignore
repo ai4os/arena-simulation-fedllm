@@ -1,0 +1,12 @@
+# keep these out of the Flower app bundle (flwr run) and out of git
+.venv/
+venv/
+results/
+__pycache__/
+*.egg-info/
+.ipynb_checkpoints/
+test_data/
+adapter/
+mlruns/
+mlartifacts/
+mlflow.db

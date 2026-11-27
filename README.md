@@ -64,7 +64,58 @@ By default, a single CSV file (set via `DATA_FILE_NAME`, i.e.
 | `FEDAVGM_SERVER_LEARNING_RATE` | `0.1` | Server-side LR (only used if `FEDERATED_STRATEGY` is FedAvgM) |
 | `FEDAVGM_SERVER_MOMENTUM` | `0.9` | Server-side momentum (only used if `FEDERATED_STRATEGY` is FedAvgM) |
 | `NUM_ROUNDS` | `100` | Number of federated rounds |
+| `MLFLOW_TRACKING_URI` | *(set by AI4EOSC)* | MLflow server; when set, tracking + model registry are enabled |
+| `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD` | *(set by AI4EOSC)* | MLflow credentials (never put them in config files) |
+| `MLFLOW_ENABLED` | `auto` | `auto` (on if `MLFLOW_TRACKING_URI` is set), `true` or `false` |
+| `MLFLOW_EXPERIMENT_NAME` | `arena-fedllm-simulation` | MLflow experiment |
+| `MLFLOW_RUN_NAME` | `<strategy>-<timestamp>` | MLflow run name |
+| `MLFLOW_MODEL_NAME` | `arena-fedllm-<base-model>-lora` | Registered model name (global on the server: make it unique) |
+| `MLFLOW_MONITOR` | `train_loss` | Metric that selects the `best`/`champion` version |
+| `MLFLOW_MONITOR_MODE` | `min` | `min` or `max` |
+| `MLFLOW_MONITOR_SOURCE` | `train` | `train`, `clientapp` (federated eval) or `serverapp` (`evaluate_fn`) |
+| `MLFLOW_LOG_CLIENT_METRICS` | `false` | Also log per-client metrics |
 
+
+## MLflow tracking and LoRA adapter registry (optional)
+
+When `MLFLOW_TRACKING_URI` is set (AI4EOSC deployments set it, together with the credentials,
+automatically), the server app wraps the selected strategy with `MLflowStrategy`
+(`arena_fedllm/mlflow_tracking/`, vendored from the EOSC-ARENA WP4 `fl-mlflow` package):
+
+- **Tracking**, one MLflow run per simulation:
+  - all model, LoRA, training and strategy settings as parameters;
+  - per round: `train/train_loss`, the number of participating clients, and (if enabled)
+    per-client metrics;
+  - `fl_provenance.json`.
+- **Registry**: the aggregated LoRA adapter is registered as a new version of `MLFLOW_MODEL_NAME`:
+  - aliases: `latest` (final round), `best` (lowest `train_loss` in this run) and `champion`
+    (best across runs);
+  - each version stores `peft_adapter/` (`adapter_config.json` + `adapter_model.safetensors`)
+    and carries tags `llm.base_model`, `llm.quantization_bits`, `peft.r`, `peft.lora_alpha`,
+    `peft.target_modules`, `dataset`, ….
+
+Load a registered adapter:
+
+```python
+from peft import PeftModel
+from transformers import AutoModelForCausalLM
+from arena_fedllm.mlflow_tracking import load_peft_adapter
+
+base = AutoModelForCausalLM.from_pretrained("HuggingFaceTB/SmolLM2-1.7B-Instruct")
+model = PeftModel.from_pretrained(base, load_peft_adapter("models:/arena-fedllm-smollm2-1-7b-instruct-lora@champion"))
+```
+
+Without `MLFLOW_TRACKING_URI` (or with `MLFLOW_ENABLED=false`) the app runs exactly as before.
+Clients never talk to MLflow (`report-to = "none"`); only the server logs. `FedAvgOpt` uses
+Flower's legacy strategy API and is run without MLflow.
+
+For a local test against your own MLflow server, export `MLFLOW_TRACKING_URI` (and credentials)
+**before** `flwr run`: the managed local SuperLink keeps the environment it was started with, so
+restart it (`pkill -f flower-superlink`) after changing variables.
+
+Because the app has no evaluation step, "best" is chosen by training loss, which is computed
+on each client's own data. For a more meaningful `best`/`champion`, return a validation loss
+from `evaluate_fn` and set `MLFLOW_MONITOR=loss`, `MLFLOW_MONITOR_SOURCE=serverapp`.
 
 ### Warning
 This project is under active development. 
