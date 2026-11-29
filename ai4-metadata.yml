@@ -41,6 +41,16 @@ description: |-
   | `FEDAVGM_SERVER_LEARNING_RATE` | `0.1` | Server-side LR (only used if `FEDERATED_STRATEGY` is FedAvgM) |
   | `FEDAVGM_SERVER_MOMENTUM` | `0.9` | Server-side momentum (only used if `FEDERATED_STRATEGY` is FedAvgM) |
   | `NUM_ROUNDS` | `100` | Number of federated rounds |
+  | `MLFLOW_TRACKING_URI` | *(set by AI4EOSC)* | MLflow server; when set, tracking + model registry are enabled |
+  | `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD` | *(set by AI4EOSC)* | MLflow credentials (never put them in config files) |
+  | `MLFLOW_ENABLED` | `auto` | `auto` (on if `MLFLOW_TRACKING_URI` is set), `true` or `false` |
+  | `MLFLOW_EXPERIMENT_NAME` | `arena-fedllm-simulation` | MLflow experiment |
+  | `MLFLOW_RUN_NAME` | `<strategy>-<timestamp>` | MLflow run name |
+  | `MLFLOW_MODEL_NAME` | `arena-fedllm-<base-model>-lora` | Registered model name (global on the server: make it unique) |
+  | `MLFLOW_MONITOR` | `train_loss` | Metric that selects the `best`/`champion` version |
+  | `MLFLOW_MONITOR_MODE` | `min` | `min` or `max` |
+  | `MLFLOW_MONITOR_SOURCE` | `train` | `train`, `clientapp` (federated eval) or `serverapp` (`evaluate_fn`) |
+  | `MLFLOW_LOG_CLIENT_METRICS` | `false` | Also log per-client metrics |
 
 
 dates:
