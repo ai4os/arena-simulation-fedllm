@@ -22,6 +22,7 @@ dependencies = [
     "sentencepiece==0.2.1",
     "omegaconf==2.3.0",
     "hf_transfer==0.1.8",
+    "mlflow>=2.14",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -51,6 +52,9 @@ train.training-arguments.learning-rate = ""
 train.training-arguments.per-device-train-batch-size = 1
 train.training-arguments.gradient-accumulation-steps = 1
 train.training-arguments.logging-steps = 10
+# Clients must not log to MLflow themselves (transformers enables its MLflow callback
+# automatically when MLFLOW_TRACKING_URI is set); the server logs per-client metrics.
+train.training-arguments.report-to = "none"
 train.training-arguments.num-train-epochs = "${oc.decode:${oc.env:NUM_TRAIN_EPOCHS,3}}"
 train.training-arguments.max-steps = 10
 train.training-arguments.save-steps = 1000
@@ -64,3 +68,13 @@ strategy.fedprox.mu = "${oc.decode:${oc.env:FEDPROX_MU,0.01}}"
 strategy.fedavgm.server-learning-rate = "${oc.decode:${oc.env:FEDAVGM_SERVER_LEARNING_RATE,0.1}}"
 strategy.fedavgm.server-momentum = "${oc.decode:${oc.env:FEDAVGM_SERVER_MOMENTUM,0.9}}"
 num-server-rounds = "${oc.decode:${oc.env:NUM_ROUNDS,10}}"
+# --- MLflow tracking + LoRA adapter registry (enabled when MLFLOW_TRACKING_URI is set) ---
+mlflow.enabled = "${oc.env:MLFLOW_ENABLED,auto}"
+mlflow.tracking-uri = "${oc.env:MLFLOW_TRACKING_URI,''}"
+mlflow.experiment = "${oc.env:MLFLOW_EXPERIMENT_NAME,arena-fedllm-simulation}"
+mlflow.run-name = "${oc.env:MLFLOW_RUN_NAME,''}"
+mlflow.model-name = "${oc.env:MLFLOW_MODEL_NAME,''}"
+mlflow.monitor = "${oc.env:MLFLOW_MONITOR,train_loss}"
+mlflow.monitor-mode = "${oc.env:MLFLOW_MONITOR_MODE,min}"
+mlflow.monitor-source = "${oc.env:MLFLOW_MONITOR_SOURCE,train}"
+mlflow.log-client-metrics = "${oc.env:MLFLOW_LOG_CLIENT_METRICS,false}"
